@@ -95,10 +95,9 @@ async function init() {
   if (!(await getSetting('name_ar'))) await setSetting('name_ar', DEFAULTS.name_ar);
   if (!(await getSetting('name_en'))) await setSetting('name_en', DEFAULTS.name_en);
   if (!(await getSetting('contact_whatsapp'))) await setSetting('contact_whatsapp', DEFAULTS.contact_whatsapp);
-  // No default password: the owner sets one through the one-time setup link.
-  if (!(await getSetting('admin_password_hash')) && process.env.SETUP_TOKEN) {
-    if (!(await getSetting('setup_token'))) await setSetting('setup_token', process.env.SETUP_TOKEN);
-  }
+  // No default password and no self-seeding setup token: a setup token is only
+  // ever written explicitly into the settings table, so revoking one stays revoked
+  // across restarts and deploys.
   if (!(await getSetting('session_secret'))) {
     await setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
   }

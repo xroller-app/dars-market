@@ -53,6 +53,16 @@ function limited(key, max, windowMs) {
   return list.length > max;
 }
 
+async function setupTokenState() {
+  const stored = await db.getSetting('setup_token');
+  const expires = await db.getSetting('setup_token_expires');
+  const hash = await db.getSetting('admin_password_hash');
+  if (hash) return { mode: 'login' };
+  if (!stored) return { mode: 'none' };
+  if (expires && Date.parse(expires) < Date.now()) return { mode: 'expired' };
+  return { mode: 'ready', stored };
+}
+
 function safeEqual(a, b) {
   const ab = Buffer.from(String(a || ''));
   const bb = Buffer.from(String(b || ''));
@@ -223,13 +233,12 @@ app.get('/admin', async (req, res, next) => {
 
 app.get('/admin/setup', async (req, res, next) => {
   try {
-    const hash = await db.getSetting('admin_password_hash');
-    if (hash) return res.redirect('/admin');
+    const state = await setupTokenState();
+    if (state.mode === 'login') return res.redirect('/admin');
     const cfg = await db.config();
-    const stored = await db.getSetting('setup_token');
     const token = String(req.query.token || '');
-    const tokenOk = !!stored && safeEqual(token, stored);
-    res.send(views.setupPage(cfg, { token, tokenOk, hasStored: !!stored }));
+    const tokenOk = state.mode === 'ready' && safeEqual(token, state.stored);
+    res.send(views.setupPage(cfg, { token, tokenOk, hasStored: state.mode === 'ready', expired: state.mode === 'expired' }));
   } catch (err) { next(err); }
 });
 
@@ -246,11 +255,14 @@ app.post('/admin/setup', async (req, res, next) => {
     const token = String(body.token || '');
     const pw = String(body.password || '');
     const pw2 = String(body.password2 || '');
-    const stored = await db.getSetting('setup_token');
-    const tokenOk = !!stored && safeEqual(token, stored);
+    const state = await setupTokenState();
+    const tokenOk = state.mode === 'ready' && safeEqual(token, state.stored);
 
-    if (!stored) {
-      return res.status(400).send(views.setupPage(cfg, { token: '', tokenOk: false, hasStored: false, error: 'مفيش رابط إعداد متاح. محتاج يتعمل SETUP_TOKEN جديد في إعدادات السيرفر.' }));
+    if (state.mode === 'none') {
+      return res.status(403).send(views.setupPage(cfg, { token: '', tokenOk: false, hasStored: false, error: 'مفيش رابط إعداد شغال دلوقتي.' }));
+    }
+    if (state.mode === 'expired') {
+      return res.status(403).send(views.setupPage(cfg, { token: '', tokenOk: false, hasStored: false, expired: true, error: 'الرابط انتهت صلاحيته.' }));
     }
     if (!tokenOk) {
       return res.status(403).send(views.setupPage(cfg, { token, tokenOk: false, hasStored: true, error: 'الرابط غلط أو مستخدم قبل كده.' }));
@@ -260,6 +272,7 @@ app.post('/admin/setup', async (req, res, next) => {
     }
     await db.setSetting('admin_password_hash', db.makePasswordHash(pw));
     await db.setSetting('setup_token', '');
+    await db.setSetting('setup_token_expires', '');
     await issueSession(req, res);
     return res.redirect('/admin/panel?msg=welcome');
   } catch (err) { next(err); }

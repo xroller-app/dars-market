@@ -67,6 +67,7 @@ function setupPage(cfg, opts) {
   const tokenOk = !!(opts && opts.tokenOk);
   const hasStored = !!(opts && opts.hasStored);
   const error = opts && opts.error ? opts.error : null;
+  const expired = !!(opts && opts.expired);
   return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
@@ -77,7 +78,7 @@ function setupPage(cfg, opts) {
   <p class="sub">${esc(cfg.nameAr)} · أول دخول للوحة المالك</p>
   ${error ? `<div class="msg err">${esc(error)}</div>` : ''}
   ${!hasStored
-    ? `<div class="msg err">مفيش رابط إعداد متاح على السيرفر. لازم يتضاف SETUP_TOKEN في إعدادات Render الأول.</div>`
+    ? `<div class="msg err">${expired ? 'الرابط انتهت صلاحيته. اطلب رابط إعداد جديد.' : 'مفيش رابط إعداد شغال دلوقتي. اطلب رابط جديد.'}</div>`
     : tokenOk
       ? `<p class="sub">الرابط صح. اختار كلمة سر جديدة، وبعد الحفظ الرابط ده بيقف شغله.</p>
   <form method="post" action="/admin/setup">
