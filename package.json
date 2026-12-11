@@ -1,0 +1,13 @@
+{
+  "name": "dars-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tutoring request + verified teacher marketplace landing page",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "express": "^4.21.2"
+  }
+}
