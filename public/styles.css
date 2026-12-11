@@ -205,11 +205,11 @@ a { color: inherit; }
 
 .dars-h1 {
   margin: 0 0 20px;
-  font-family: "Amiri", "Tajawal", serif;
-  font-weight: 700;
-  font-size: clamp(2.35rem, 5.2vw, 4.1rem);
-  line-height: 1.18;
-  letter-spacing: -0.01em;
+  font-family: "Tajawal", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.85rem, 3.7vw, 3.05rem);
+  line-height: 1.4;
+  letter-spacing: -0.015em;
 }
 
 .dars-h1 em {
@@ -606,7 +606,7 @@ a { color: inherit; }
 @media (max-width: 640px) {
   .dars-wrap { padding-inline: 18px; }
   .dars-hero { padding: 38px 0 40px; }
-  .dars-h1 { font-size: clamp(2rem, 9vw, 2.6rem); }
+  .dars-h1 { font-size: clamp(1.7rem, 7.2vw, 2.15rem); line-height: 1.45; }
   .dars-lead { font-size: 0.95rem; }
   .dars-trust { grid-template-columns: 1fr; }
   .dars-strip-inner { grid-template-columns: 1fr; gap: 14px; padding-block: 20px; }
