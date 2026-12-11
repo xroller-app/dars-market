@@ -62,6 +62,42 @@ function loginPage(cfg, error) {
 </div></div></body></html>`;
 }
 
+function setupPage(cfg, opts) {
+  const token = opts && opts.token ? opts.token : '';
+  const tokenOk = !!(opts && opts.tokenOk);
+  const hasStored = !!(opts && opts.hasStored);
+  const error = opts && opts.error ? opts.error : null;
+  return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>إعداد كلمة السر · ${esc(cfg.nameAr)}</title><style>${BASE_CSS}
+  .login { max-width: 440px; margin: 10vh auto 0; }
+</style></head><body><div class="wrap"><div class="card login">
+  <h1>إعداد كلمة السر</h1>
+  <p class="sub">${esc(cfg.nameAr)} · أول دخول للوحة المالك</p>
+  ${error ? `<div class="msg err">${esc(error)}</div>` : ''}
+  ${!hasStored
+    ? `<div class="msg err">مفيش رابط إعداد متاح على السيرفر. لازم يتضاف SETUP_TOKEN في إعدادات Render الأول.</div>`
+    : tokenOk
+      ? `<p class="sub">الرابط صح. اختار كلمة سر جديدة، وبعد الحفظ الرابط ده بيقف شغله.</p>
+  <form method="post" action="/admin/setup">
+    <input type="hidden" name="token" value="${esc(token)}">
+    <label for="password">كلمة السر الجديدة</label>
+    <input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required autofocus>
+    <label for="password2">تأكيد كلمة السر</label>
+    <input id="password2" name="password2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+    <button type="submit">حفظ وتعيين</button>
+  </form>
+  <p class="hint">٨ حروف على الأقل. خليها حاجة مش سهلة التخمين.</p>`
+      : `<form method="get" action="/admin/setup">
+    <label for="token">رابط الإعداد (التوكن)</label>
+    <input id="token" name="token" type="text" dir="ltr" autocomplete="off" required autofocus>
+    <button type="submit">تحقق</button>
+  </form>
+  <p class="hint">افتح اللينك اللي فيه التوكن كامل، أو الصق التوكن هنا.</p>`}
+</div></div></body></html>`;
+}
+
 function tabRows(rows, cols) {
   if (!rows.length) return `<p class="muted">لا يوجد شيء بعد.</p>`;
   const head = cols.map((c) => `<th>${esc(c.label)}</th>`).join('');
@@ -69,7 +105,7 @@ function tabRows(rows, cols) {
   return `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function dashboardPage(cfg, data, msg) {
+function dashboardPage(cfg, data, msg, errMsg) {
   const reqCols = [
     { label: '#', render: (r) => esc(r.id) },
     { label: 'التاريخ', render: (r) => fmtDate(r.created_at) },
@@ -118,6 +154,7 @@ function dashboardPage(cfg, data, msg) {
     <form method="post" action="/admin/logout"><button class="btn-ghost" type="submit">خروج</button></form>
   </div>
   ${msg ? `<div class="msg ok">${esc(msg)}</div>` : ''}
+  ${errMsg ? `<div class="msg err">${esc(errMsg)}</div>` : ''}
 
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -148,16 +185,26 @@ function dashboardPage(cfg, data, msg) {
       <label for="contact_whatsapp">رقم واتساب للتواصل (اختياري)</label>
       <input id="contact_whatsapp" name="contact_whatsapp" value="${esc(cfg.contactWhatsapp)}" dir="ltr" placeholder="9665XXXXXXXX" maxlength="20">
       <p class="hint">لو فاضي، الصفحة بتقول إن التواصل عن طريق النموذج بس.</p>
-      <div class="grid2" style="margin-top:8px">
-        <div><label for="new_password">كلمة سر جديدة (اختياري)</label>
-          <input id="new_password" name="new_password" type="password" minlength="6" maxlength="64" autocomplete="new-password"></div>
-        <div><label for="new_password2">تأكيد كلمة السر</label>
-          <input id="new_password2" name="new_password2" type="password" minlength="6" maxlength="64" autocomplete="new-password"></div>
-      </div>
       <button type="submit">حفظ الإعدادات</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1.05rem;margin:0 0 4px">تغيير كلمة السر</h2>
+    <p class="sub" style="margin-bottom:8px">محتاجة كلمة السر الحالية، وبعد الحفظ بتفضل مسجل دخول.</p>
+    <form method="post" action="/admin/settings">
+      <label for="current_password">كلمة السر الحالية</label>
+      <input id="current_password" name="current_password" type="password" autocomplete="current-password" required>
+      <div class="grid2" style="margin-top:8px">
+        <div><label for="new_password">كلمة السر الجديدة</label>
+          <input id="new_password" name="new_password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+        <div><label for="new_password2">تأكيد كلمة السر الجديدة</label>
+          <input id="new_password2" name="new_password2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+      </div>
+      <button type="submit">تغيير كلمة السر</button>
     </form>
   </div>
 </div></body></html>`;
 }
 
-module.exports = { loginPage, dashboardPage, esc };
+module.exports = { loginPage, setupPage, dashboardPage, esc };

@@ -12,5 +12,5 @@ services:
         sync: false
       - key: TURSO_AUTH_TOKEN
         sync: false
-      - key: ADMIN_PASSWORD
+      - key: SETUP_TOKEN
         sync: false

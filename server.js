@@ -53,6 +53,13 @@ function limited(key, max, windowMs) {
   return list.length > max;
 }
 
+function safeEqual(a, b) {
+  const ab = Buffer.from(String(a || ''));
+  const bb = Buffer.from(String(b || ''));
+  if (!ab.length || ab.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ab, bb);
+}
+
 function clientIp(req) {
   return (req.headers['x-forwarded-for'] || '').toString().split(',')[0].trim() || req.socket.remoteAddress || 'unknown';
 }
@@ -208,7 +215,53 @@ app.get('/admin', async (req, res, next) => {
   try {
     if (await isAdmin(req)) return res.redirect('/admin/panel');
     const cfg = await db.config();
+    const hash = await db.getSetting('admin_password_hash');
+    if (!hash) return res.redirect('/admin/setup');
     res.send(views.loginPage(cfg, null));
+  } catch (err) { next(err); }
+});
+
+app.get('/admin/setup', async (req, res, next) => {
+  try {
+    const hash = await db.getSetting('admin_password_hash');
+    if (hash) return res.redirect('/admin');
+    const cfg = await db.config();
+    const stored = await db.getSetting('setup_token');
+    const token = String(req.query.token || '');
+    const tokenOk = !!stored && safeEqual(token, stored);
+    res.send(views.setupPage(cfg, { token, tokenOk, hasStored: !!stored }));
+  } catch (err) { next(err); }
+});
+
+app.post('/admin/setup', async (req, res, next) => {
+  try {
+    const cfg = await db.config();
+    const hash = await db.getSetting('admin_password_hash');
+    if (hash) return res.redirect('/admin');
+    const ip = clientIp(req);
+    if (limited('setup:' + ip, 8, 15 * 60 * 1000)) {
+      return res.status(429).send(views.setupPage(cfg, { token: '', tokenOk: false, hasStored: true, error: 'محاولات كتير. استنى ربع ساعة وجرب تاني.' }));
+    }
+    const body = req.body || {};
+    const token = String(body.token || '');
+    const pw = String(body.password || '');
+    const pw2 = String(body.password2 || '');
+    const stored = await db.getSetting('setup_token');
+    const tokenOk = !!stored && safeEqual(token, stored);
+
+    if (!stored) {
+      return res.status(400).send(views.setupPage(cfg, { token: '', tokenOk: false, hasStored: false, error: 'مفيش رابط إعداد متاح. محتاج يتعمل SETUP_TOKEN جديد في إعدادات السيرفر.' }));
+    }
+    if (!tokenOk) {
+      return res.status(403).send(views.setupPage(cfg, { token, tokenOk: false, hasStored: true, error: 'الرابط غلط أو مستخدم قبل كده.' }));
+    }
+    if (pw.length < 8 || pw !== pw2) {
+      return res.status(400).send(views.setupPage(cfg, { token, tokenOk: true, hasStored: true, error: 'كلمة السر لازم ٨ حروف على الأقل، ومتطابقة في الخانتين.' }));
+    }
+    await db.setSetting('admin_password_hash', db.makePasswordHash(pw));
+    await db.setSetting('setup_token', '');
+    await issueSession(req, res);
+    return res.redirect('/admin/panel?msg=welcome');
   } catch (err) { next(err); }
 });
 
@@ -244,9 +297,15 @@ app.get('/admin/panel', requireAdmin, async (req, res, next) => {
     const msgMap = {
       saved: 'تم حفظ الإعدادات.',
       password: 'تم تغيير كلمة السر.',
+      welcome: 'تم تعيين كلمة السر. لوحة المالك بقت شغالة.',
+    };
+    const errMap = {
+      current: 'كلمة السر الحالية غلط، فمتغيرش.',
+      weak: 'كلمة السر الجديدة لازم ٨ حروف على الأقل ومتطابقة.',
     };
     const msg = msgMap[String(req.query.msg || '')] || null;
-    res.send(views.dashboardPage(cfg, { requests, teachers, requestCount, teacherCount }, msg));
+    const errMsg = errMap[String(req.query.err || '')] || null;
+    res.send(views.dashboardPage(cfg, { requests, teachers, requestCount, teacherCount }, msg, errMsg));
   } catch (err) { next(err); }
 });
 
@@ -291,9 +350,13 @@ app.post('/admin/settings', requireAdmin, async (req, res, next) => {
     await db.setSetting('contact_whatsapp', contact);
 
     if (pw || pw2) {
-      if (pw.length < 6 || pw !== pw2) {
-        const cfg = await db.config();
-        return res.status(400).send(views.loginPage(cfg, 'كلمة السر الجديدة لازم 6 حروف على الأقل ومتطابقة.'));
+      const current = String(body.current_password || '');
+      const stored = await db.getSetting('admin_password_hash');
+      if (!db.verifyPassword(current, stored)) {
+        return res.redirect('/admin/panel?err=current');
+      }
+      if (pw.length < 8 || pw !== pw2) {
+        return res.redirect('/admin/panel?err=weak');
       }
       await db.setSetting('admin_password_hash', db.makePasswordHash(pw));
       await issueSession(req, res);

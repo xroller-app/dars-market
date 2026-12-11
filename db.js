@@ -29,7 +29,6 @@ const DEFAULTS = {
   name_ar: 'دَرس',
   name_en: 'Dars',
   contact_whatsapp: '',
-  admin_password: 'dars2026',
 };
 
 async function getSetting(key, fallback = null) {
@@ -96,9 +95,9 @@ async function init() {
   if (!(await getSetting('name_ar'))) await setSetting('name_ar', DEFAULTS.name_ar);
   if (!(await getSetting('name_en'))) await setSetting('name_en', DEFAULTS.name_en);
   if (!(await getSetting('contact_whatsapp'))) await setSetting('contact_whatsapp', DEFAULTS.contact_whatsapp);
-  if (!(await getSetting('admin_password_hash'))) {
-    const initial = process.env.ADMIN_PASSWORD || DEFAULTS.admin_password;
-    await setSetting('admin_password_hash', makePasswordHash(initial));
+  // No default password: the owner sets one through the one-time setup link.
+  if (!(await getSetting('admin_password_hash')) && process.env.SETUP_TOKEN) {
+    if (!(await getSetting('setup_token'))) await setSetting('setup_token', process.env.SETUP_TOKEN);
   }
   if (!(await getSetting('session_secret'))) {
     await setSetting('session_secret', crypto.randomBytes(32).toString('hex'));
